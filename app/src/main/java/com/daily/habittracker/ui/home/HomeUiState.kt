@@ -1,0 +1,29 @@
+package com.daily.habittracker.ui.home
+
+import com.daily.habittracker.domain.logic.CalendarBuilder
+import com.daily.habittracker.domain.model.Habit
+import com.daily.habittracker.domain.model.MonthUiModel
+import com.daily.habittracker.domain.model.YearOverviewUiModel
+import java.time.LocalDate
+import java.time.YearMonth
+
+data class HomeUiState(
+    val isLoading: Boolean = true,
+    val habits: List<Habit> = emptyList(),
+    val activeHabitId: String? = null,
+    val activeHabit: Habit? = null,
+    val selectedMonth: YearMonth = YearMonth.now(),
+    val month: MonthUiModel = CalendarBuilder.buildMonth(
+        yearMonth = YearMonth.now(),
+        marksByDate = emptyMap(),
+        today = LocalDate.now(),
+    ),
+    val weeklyCompletedCount: Int = 0,
+    val streakCount: Int = 0,
+    val isEditingTitle: Boolean = false,
+    val titleDraft: String = "",
+    val showCreateHabitDialog: Boolean = false,
+    val showDeleteHabitDialog: Boolean = false,
+    val showYearOverview: Boolean = false,
+    val yearOverview: YearOverviewUiModel? = null,
+)

@@ -1,0 +1,46 @@
+<resources>
+    <string name="app_name">Daily</string>
+    <string name="today_label">TODAY</string>
+    <string name="good_morning">Good morning.</string>
+    <string name="keep_it_going">Keep it going.</string>
+    <string name="empty_headline">What do you\nwant to build?</string>
+    <string name="today_goal_label">TODAY\'S GOAL</string>
+    <string name="goal_supporting_text">One goal. One day at a time.</string>
+    <string name="empty_goal_title">Read 20 minutes</string>
+    <string name="empty_goal_supporting_text">Start with one small habit.</string>
+    <string name="create_habit">Create habit</string>
+    <string name="create_habit_title">Create habit</string>
+    <string name="habit_title_label">Habit title</string>
+    <string name="cancel">Cancel</string>
+    <string name="create">Create</string>
+    <string name="delete">Delete</string>
+    <string name="delete_habit">Delete habit?</string>
+    <string name="delete_habit_body">This will remove the habit and its history from this device.</string>
+    <string name="weekly_progress">%1$d of 7 days this week</string>
+    <string name="streak_count">%1$d</string>
+    <string name="streak_content_description">%1$d day streak</string>
+    <string name="year_overview_title">%1$d Overview</string>
+    <string name="year_overview_subtitle">Your habit history at a glance</string>
+    <string name="previous_month">Previous month</string>
+    <string name="next_month">Next month</string>
+    <string name="open_year_overview">Open year overview</string>
+    <string name="delete_current_habit">Delete current habit</string>
+    <string name="edit_habit_title">Edit habit title</string>
+    <string name="add_habit">Add habit</string>
+    <string name="close">Close</string>
+    <string name="character_count">%1$d/48</string>
+    <string name="calendar_day_content_description">%1$s, %2$s</string>
+    <string name="status_unmarked">unmarked</string>
+    <string name="status_completed">completed</string>
+    <string name="status_missed">missed</string>
+
+    <string-array name="weekday_labels">
+        <item>S</item>
+        <item>M</item>
+        <item>T</item>
+        <item>W</item>
+        <item>T</item>
+        <item>F</item>
+        <item>S</item>
+    </string-array>
+</resources>

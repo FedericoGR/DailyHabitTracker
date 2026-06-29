@@ -1,0 +1,324 @@
+package com.daily.habittracker.ui.home
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.daily.habittracker.R
+import com.daily.habittracker.ui.components.CreateHabitDialog
+import com.daily.habittracker.ui.components.DeleteHabitDialog
+import com.daily.habittracker.ui.components.EmptyGoalCard
+import com.daily.habittracker.ui.components.HabitChipRow
+import com.daily.habittracker.ui.components.MonthCalendar
+import com.daily.habittracker.ui.components.TodayGoalCard
+import com.daily.habittracker.ui.components.WeeklyProgressCard
+import com.daily.habittracker.ui.components.YearOverviewBottomSheet
+import com.daily.habittracker.ui.theme.DailyColors
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+@Composable
+fun HomeScreen(
+    viewModel: HomeViewModel,
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    BackHandler(enabled = uiState.isEditingTitle) {
+        viewModel.onEvent(HomeEvent.CancelTitleEditing)
+    }
+
+    HomeContent(
+        uiState = uiState,
+        onEvent = viewModel::onEvent,
+    )
+}
+
+@Composable
+private fun HomeContent(
+    uiState: HomeUiState,
+    onEvent: (HomeEvent) -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(DailyColors.Background),
+    ) {
+        if (uiState.habits.isEmpty()) {
+            EmptyState(
+                onCreateHabit = { onEvent(HomeEvent.CreateHabitClicked) },
+            )
+        } else {
+            HabitHome(
+                uiState = uiState,
+                onEvent = onEvent,
+            )
+        }
+
+        if (uiState.showCreateHabitDialog) {
+            CreateHabitDialog(
+                onDismiss = { onEvent(HomeEvent.DismissCreateHabit) },
+                onCreate = { title -> onEvent(HomeEvent.CreateHabit(title)) },
+            )
+        }
+
+        if (uiState.showDeleteHabitDialog) {
+            DeleteHabitDialog(
+                onDismiss = { onEvent(HomeEvent.DismissDeleteHabit) },
+                onDelete = { onEvent(HomeEvent.ConfirmDeleteHabit) },
+            )
+        }
+
+        val yearOverview = uiState.yearOverview
+        if (uiState.showYearOverview && yearOverview != null) {
+            YearOverviewBottomSheet(
+                yearOverview = yearOverview,
+                onDismiss = { onEvent(HomeEvent.DismissYearOverview) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun HabitHome(
+    uiState: HomeUiState,
+    onEvent: (HomeEvent) -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        item {
+            Header(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 420.dp),
+            )
+        }
+        item {
+            HabitChipRow(
+                habits = uiState.habits,
+                activeHabitId = uiState.activeHabitId,
+                onHabitSelected = { habitId -> onEvent(HomeEvent.SelectHabit(habitId)) },
+                onCreateHabit = { onEvent(HomeEvent.CreateHabitClicked) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 420.dp),
+            )
+        }
+        item {
+            TodayGoalCard(
+                title = uiState.activeHabit?.title.orEmpty(),
+                isEditing = uiState.isEditingTitle,
+                titleDraft = uiState.titleDraft,
+                onStartEditing = { onEvent(HomeEvent.StartTitleEditing) },
+                onTitleDraftChanged = { title -> onEvent(HomeEvent.TitleDraftChanged(title)) },
+                onCommitTitle = { onEvent(HomeEvent.CommitTitleEditing) },
+                onCancelTitle = { onEvent(HomeEvent.CancelTitleEditing) },
+                onDelete = { onEvent(HomeEvent.DeleteHabitClicked) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 420.dp),
+            )
+        }
+        item {
+            WeeklyProgressCard(
+                completedCount = uiState.weeklyCompletedCount,
+                streakCount = uiState.streakCount,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 420.dp),
+            )
+        }
+        item {
+            MonthCalendar(
+                month = uiState.month,
+                onPreviousMonth = { onEvent(HomeEvent.PreviousMonth) },
+                onNextMonth = { onEvent(HomeEvent.NextMonth) },
+                onOpenYearOverview = { onEvent(HomeEvent.ShowYearOverview) },
+                onDayClick = { day -> onEvent(HomeEvent.ToggleDay(day.date)) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 420.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyState(
+    onCreateHabit: () -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        item {
+            Header(
+                headlineMode = HeaderMode.Empty,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 420.dp),
+            )
+        }
+        item {
+            EmptyGoalCard(
+                onCreateHabit = onCreateHabit,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 420.dp),
+            )
+        }
+        item {
+            PlaceholderCalendarCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 420.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Header(
+    modifier: Modifier = Modifier,
+    headlineMode: HeaderMode = HeaderMode.Home,
+) {
+    val dateFormatter = DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.ENGLISH)
+
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(id = R.string.today_label),
+                color = DailyColors.Primary,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.sp,
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = LocalDate.now().format(dateFormatter),
+                color = DailyColors.TextSecondary,
+                style = MaterialTheme.typography.labelSmall,
+            )
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        when (headlineMode) {
+            HeaderMode.Home -> {
+                Text(
+                    text = stringResource(id = R.string.good_morning),
+                    color = DailyColors.TextPrimary,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    lineHeight = 28.sp,
+                )
+                Text(
+                    text = stringResource(id = R.string.keep_it_going),
+                    color = DailyColors.TextTertiary,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    lineHeight = 28.sp,
+                )
+            }
+            HeaderMode.Empty -> {
+                Text(
+                    text = stringResource(id = R.string.empty_headline),
+                    color = DailyColors.TextPrimary,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    lineHeight = 32.sp,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaceholderCalendarCard(
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(28.dp))
+            .background(DailyColors.Surface.copy(alpha = 0.58f))
+            .border(
+                width = 1.dp,
+                color = DailyColors.Border.copy(alpha = 0.38f),
+                shape = RoundedCornerShape(28.dp),
+            )
+            .padding(14.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .height(12.dp)
+                .fillMaxWidth(0.28f)
+                .clip(CircleShape)
+                .background(DailyColors.SurfaceMuted),
+        )
+        Spacer(modifier = Modifier.height(18.dp))
+        repeat(5) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                repeat(7) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(DailyColors.SurfaceHigh.copy(alpha = 0.72f)),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+        }
+    }
+}
+
+private enum class HeaderMode {
+    Home,
+    Empty,
+}
