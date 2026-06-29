@@ -53,7 +53,7 @@ fun MonthCalendar(
     onDayClick: (CalendarDayUiModel) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val monthFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
+    val monthFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
     val weekdayLabels = stringArrayResource(id = R.array.weekday_labels)
 
     Column(

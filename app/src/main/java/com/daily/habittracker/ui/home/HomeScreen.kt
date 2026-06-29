@@ -28,12 +28,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.daily.habittracker.R
+import com.daily.habittracker.domain.logic.GreetingKey
+import com.daily.habittracker.domain.logic.HeaderCopyRules
 import com.daily.habittracker.ui.components.CreateHabitDialog
 import com.daily.habittracker.ui.components.DeleteHabitDialog
 import com.daily.habittracker.ui.components.EmptyGoalCard
@@ -44,6 +48,7 @@ import com.daily.habittracker.ui.components.WeeklyProgressCard
 import com.daily.habittracker.ui.components.YearOverviewBottomSheet
 import com.daily.habittracker.ui.theme.DailyColors
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -223,7 +228,20 @@ private fun Header(
     modifier: Modifier = Modifier,
     headlineMode: HeaderMode = HeaderMode.Home,
 ) {
-    val dateFormatter = DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.ENGLISH)
+    val today = LocalDate.now()
+    val dateFormatter = DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.getDefault())
+    val greetingResId = when (HeaderCopyRules.getGreetingForHour(LocalTime.now().hour)) {
+        GreetingKey.Morning -> R.string.greeting_morning
+        GreetingKey.Afternoon -> R.string.greeting_afternoon
+        GreetingKey.Evening -> R.string.greeting_evening
+        GreetingKey.Night -> R.string.greeting_night
+    }
+    val dailyPhrases = stringArrayResource(id = R.array.daily_phrases)
+    val dailyPhraseIndex = HeaderCopyRules.getDailyPhraseIndex(
+        date = today,
+        phraseCount = dailyPhrases.size,
+    )
+    val dailyPhrase = dailyPhrases.getOrElse(dailyPhraseIndex) { "" }
 
     Column(modifier = modifier) {
         Row(
@@ -239,7 +257,7 @@ private fun Header(
             )
             Spacer(modifier = Modifier.weight(1f))
             Text(
-                text = LocalDate.now().format(dateFormatter),
+                text = today.format(dateFormatter),
                 color = DailyColors.TextSecondary,
                 style = MaterialTheme.typography.labelSmall,
             )
@@ -248,18 +266,22 @@ private fun Header(
         when (headlineMode) {
             HeaderMode.Home -> {
                 Text(
-                    text = stringResource(id = R.string.good_morning),
+                    text = stringResource(id = greetingResId),
                     color = DailyColors.TextPrimary,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.ExtraBold,
                     lineHeight = 28.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = stringResource(id = R.string.keep_it_going),
+                    text = dailyPhrase,
                     color = DailyColors.TextTertiary,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.ExtraBold,
                     lineHeight = 28.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             HeaderMode.Empty -> {

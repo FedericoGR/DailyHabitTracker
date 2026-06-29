@@ -129,7 +129,8 @@ private fun MiniMonthOverview(
     month: MonthUiModel,
     modifier: Modifier = Modifier,
 ) {
-    val monthFormatter = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)
+    val locale = Locale.getDefault()
+    val monthFormatter = DateTimeFormatter.ofPattern("MMM", locale)
 
     Column(
         modifier = modifier
@@ -143,7 +144,7 @@ private fun MiniMonthOverview(
             .padding(8.dp),
     ) {
         Text(
-            text = month.yearMonth.format(monthFormatter).uppercase(Locale.ENGLISH),
+            text = month.yearMonth.format(monthFormatter).uppercase(locale),
             color = DailyColors.TextSecondary,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
