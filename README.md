@@ -1,4 +1,4 @@
-# Daily - Habit Tracker
+# Daily — Habit Tracker
 
 Daily is a minimal Android-first habit tracker built as a local-first MVP. It is dark-mode-only, offline, and focused on daily habit marking without accounts or sync.
 
@@ -12,6 +12,7 @@ Daily is a minimal Android-first habit tracker built as a local-first MVP. It is
 - DataStore Preferences for `activeHabitId`
 - One Activity
 - Lightweight MVVM
+- Offline/local-first
 
 ## MVP Includes
 
@@ -25,16 +26,19 @@ Daily is a minimal Android-first habit tracker built as a local-first MVP. It is
 - Weekly progress.
 - Active streak pill.
 - Read-only yearly overview bottom sheet.
+- Empty state for first use.
 - Local persistence across app restarts.
 
 ## Out Of Scope
 
-- Backend
 - Login
+- Backend
 - Sync
 - Analytics
-- Settings
+- Social
+- Achievements
 - Reminders
+- Settings
 - Custom colors, icons, descriptions, or frequencies
 
 ## Test And Build
