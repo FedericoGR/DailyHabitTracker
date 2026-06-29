@@ -1,6 +1,6 @@
 # Daily - Habit Tracker
 
-Daily is a minimal Android-first habit tracker built as a local-first MVP.
+Daily is a minimal Android-first habit tracker built as a local-first MVP. It is dark-mode-only, offline, and focused on daily habit marking without accounts or sync.
 
 ## Stack
 
@@ -10,35 +10,45 @@ Daily is a minimal Android-first habit tracker built as a local-first MVP.
 - Material 3
 - Room for local persistence
 - DataStore Preferences for `activeHabitId`
-- One Activity, lightweight MVVM
-- No backend, login, sync, analytics, or external services
+- One Activity
+- Lightweight MVVM
 
-## Run
+## MVP Includes
 
-From the project root:
+- Create multiple habits.
+- Select the active habit with horizontal chips.
+- Edit the active habit title inline.
+- Delete habits with confirmation.
+- Monthly calendar with Sunday-first weeks.
+- Day states: unmarked, completed, missed.
+- Future days disabled.
+- Weekly progress.
+- Active streak pill.
+- Read-only yearly overview bottom sheet.
+- Local persistence across app restarts.
 
-```bash
-./gradlew assembleDebug
-```
+## Out Of Scope
 
-On Windows PowerShell:
+- Backend
+- Login
+- Sync
+- Analytics
+- Settings
+- Reminders
+- Custom colors, icons, descriptions, or frequencies
+
+## Test And Build
+
+From Windows PowerShell:
 
 ```powershell
-.\gradlew.bat assembleDebug
+.\gradlew.bat testDebugUnitTest assembleDebug
 ```
 
-## Install On A Connected Android Device
-
-Enable USB debugging, connect the phone, then run:
+From macOS/Linux:
 
 ```bash
-./gradlew installDebug
-```
-
-On Windows PowerShell:
-
-```powershell
-.\gradlew.bat installDebug
+./gradlew testDebugUnitTest assembleDebug
 ```
 
 The debug APK is generated at:
@@ -47,18 +57,19 @@ The debug APK is generated at:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## Tests
+## Install On A Connected Android Device
 
-```bash
-./gradlew testDebugUnitTest
+Enable USB debugging, connect the phone, then run:
+
+```powershell
+.\gradlew.bat installDebug
 ```
 
-The unit tests cover:
+Or on macOS/Linux:
 
-- day status toggle order
-- weekly progress counting
-- streak behavior
-- disabled future days
+```bash
+./gradlew installDebug
+```
 
 ## Technical Decisions
 
@@ -66,6 +77,6 @@ The unit tests cover:
 - `HabitDayMarkEntity` uses a composite primary key of `habitId + date`.
 - Habit deletion is a hard delete with `ON DELETE CASCADE` for daily marks.
 - DataStore stores only the active habit id.
-- Calendar and streak rules live in pure Kotlin logic classes for fast tests.
+- Calendar, title, weekly progress, and streak rules live in pure Kotlin logic classes for fast tests.
 - UI strings live in `strings.xml`; the MVP copy is English and can be localized later.
 - The theme ignores light mode and keeps the app dark-only to match the mockups.
