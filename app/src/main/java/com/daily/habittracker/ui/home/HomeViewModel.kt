@@ -3,10 +3,14 @@ package com.daily.habittracker.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.daily.habittracker.data.reminders.ReminderPermissionChecker
 import com.daily.habittracker.data.repository.HabitRepository
 import com.daily.habittracker.domain.logic.CalendarBuilder
 import com.daily.habittracker.domain.logic.HabitCalculations
 import com.daily.habittracker.domain.logic.HabitTitleRules
+import com.daily.habittracker.domain.logic.ReminderMessageRules
+import com.daily.habittracker.domain.logic.ReminderStateRules
+import com.daily.habittracker.domain.logic.ReminderStatus
 import com.daily.habittracker.domain.model.Habit
 import com.daily.habittracker.domain.model.HabitDayMark
 import java.time.Clock
@@ -26,6 +30,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(
     private val repository: HabitRepository,
+    private val reminderPermissionChecker: ReminderPermissionChecker,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
     private val selectedMonth = kotlinx.coroutines.flow.MutableStateFlow(YearMonth.now(clock))
@@ -34,6 +39,14 @@ class HomeViewModel(
     private val showCreateHabitDialog = kotlinx.coroutines.flow.MutableStateFlow(false)
     private val showDeleteHabitDialog = kotlinx.coroutines.flow.MutableStateFlow(false)
     private val showYearOverview = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private val showReminderDialog = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private val reminderDraftEnabled = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private val reminderDraftHour = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
+    private val reminderDraftMinute = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
+    private val reminderDraftMessage = kotlinx.coroutines.flow.MutableStateFlow("")
+    private val reminderPermissionRefresh = kotlinx.coroutines.flow.MutableStateFlow(0)
+    private val shouldRequestNotificationPermission = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private var pendingReminderSave: ReminderDraft? = null
 
     private val habits = repository.habits.stateIn(
         scope = viewModelScope,
@@ -70,7 +83,8 @@ class HomeViewModel(
         resolvedActiveHabitId,
         selectedMonth,
         activeMarks,
-    ) { habitList, activeId, month, marks ->
+        reminderPermissionRefresh,
+    ) { habitList, activeId, month, marks, _ ->
         val today = today()
         val marksByDate = marks.associateBy { it.date }
         val activeHabit = habitList.firstOrNull { it.id == activeId }
@@ -96,22 +110,78 @@ class HomeViewModel(
             } else {
                 HabitCalculations.streakCount(marksByDate, today)
             },
+            reminderStatus = reminderStatusFor(activeHabit),
         )
     }
 
-    private val chromeState = combine(
+    private val reminderDraftState = combine(
+        showReminderDialog,
+        reminderDraftEnabled,
+        reminderDraftHour,
+        reminderDraftMinute,
+        reminderDraftMessage,
+    ) { visible, enabled, hour, minute, message ->
+        ReminderDraftState(
+            visible = visible,
+            enabled = enabled,
+            hour = hour,
+            minute = minute,
+            message = message,
+        )
+    }
+
+    private val reminderDialogState = combine(
+        reminderDraftState,
+        reminderPermissionRefresh,
+    ) { draft, _ ->
+        if (!draft.visible) {
+            null
+        } else {
+            ReminderDialogUiState(
+                enabled = draft.enabled,
+                hour = draft.hour,
+                minute = draft.minute,
+                message = draft.message,
+                status = ReminderStateRules.status(
+                    enabled = draft.enabled,
+                    hour = draft.hour,
+                    minute = draft.minute,
+                    hasNotificationPermission = reminderPermissionChecker.hasNotificationPermission(),
+                    canScheduleExactAlarms = reminderPermissionChecker.canScheduleExactAlarms(),
+                ),
+            )
+        }
+    }
+
+    private val chromeWithoutReminderState = combine(
         isEditingTitle,
         titleDraft,
         showCreateHabitDialog,
         showDeleteHabitDialog,
         showYearOverview,
     ) { editing, draft, createDialog, deleteDialog, yearOverview ->
-        ChromeState(
+        ChromeWithoutReminderState(
             isEditingTitle = editing,
             titleDraft = draft,
             showCreateHabitDialog = createDialog,
             showDeleteHabitDialog = deleteDialog,
             showYearOverview = yearOverview,
+        )
+    }
+
+    private val chromeState = combine(
+        chromeWithoutReminderState,
+        reminderDialogState,
+        shouldRequestNotificationPermission,
+    ) { chrome, reminderDialog, requestNotificationPermission ->
+        ChromeState(
+            isEditingTitle = chrome.isEditingTitle,
+            titleDraft = chrome.titleDraft,
+            showCreateHabitDialog = chrome.showCreateHabitDialog,
+            showDeleteHabitDialog = chrome.showDeleteHabitDialog,
+            showYearOverview = chrome.showYearOverview,
+            reminderDialog = reminderDialog,
+            shouldRequestNotificationPermission = requestNotificationPermission,
         )
     }
 
@@ -139,6 +209,9 @@ class HomeViewModel(
             } else {
                 null
             },
+            reminderStatus = core.reminderStatus,
+            reminderDialog = chrome.reminderDialog,
+            shouldRequestNotificationPermission = chrome.shouldRequestNotificationPermission,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -192,6 +265,20 @@ class HomeViewModel(
             HomeEvent.ConfirmDeleteHabit -> deleteActiveHabit()
             HomeEvent.ShowYearOverview -> showYearOverview.value = true
             HomeEvent.DismissYearOverview -> showYearOverview.value = false
+            HomeEvent.OpenReminderDialog -> openReminderDialog()
+            HomeEvent.DismissReminderDialog -> showReminderDialog.value = false
+            is HomeEvent.ReminderEnabledChanged -> reminderDraftEnabled.value = event.enabled
+            is HomeEvent.ReminderTimeChanged -> {
+                reminderDraftHour.value = event.hour
+                reminderDraftMinute.value = event.minute
+            }
+            is HomeEvent.ReminderMessageChanged -> {
+                reminderDraftMessage.value = event.message.take(ReminderMessageRules.MaxLength)
+            }
+            HomeEvent.SaveReminderClicked -> saveReminderClicked()
+            HomeEvent.NotificationPermissionRequestShown -> shouldRequestNotificationPermission.value = false
+            is HomeEvent.NotificationPermissionResult -> notificationPermissionResult()
+            HomeEvent.RefreshReminderPermissions -> refreshReminderPermissions()
         }
     }
 
@@ -268,6 +355,73 @@ class HomeViewModel(
         }
     }
 
+    private fun openReminderDialog() {
+        val habit = uiState.value.activeHabit ?: return
+        reminderDraftEnabled.value = habit.reminderEnabled
+        reminderDraftHour.value = habit.reminderHour
+        reminderDraftMinute.value = habit.reminderMinute
+        reminderDraftMessage.value = habit.reminderMessage.orEmpty()
+        showReminderDialog.value = true
+    }
+
+    private fun saveReminderClicked() {
+        val draft = ReminderDraft(
+            enabled = reminderDraftEnabled.value,
+            hour = reminderDraftHour.value,
+            minute = reminderDraftMinute.value,
+            message = ReminderMessageRules.normalize(reminderDraftMessage.value),
+        )
+        if (draft.enabled && (draft.hour == null || draft.minute == null)) return
+
+        if (draft.enabled && !reminderPermissionChecker.hasNotificationPermission()) {
+            pendingReminderSave = draft
+            shouldRequestNotificationPermission.value = true
+            return
+        }
+
+        saveReminder(draft)
+    }
+
+    private fun notificationPermissionResult() {
+        reminderPermissionRefresh.value += 1
+        val draft = pendingReminderSave ?: return
+        pendingReminderSave = null
+        saveReminder(draft)
+    }
+
+    private fun saveReminder(draft: ReminderDraft) {
+        val habitId = uiState.value.activeHabitId ?: return
+        viewModelScope.launch {
+            repository.updateHabitReminder(
+                habitId = habitId,
+                enabled = draft.enabled,
+                hour = if (draft.enabled) draft.hour else null,
+                minute = if (draft.enabled) draft.minute else null,
+                message = draft.message.ifBlank { null },
+            )
+            showReminderDialog.value = false
+            reminderPermissionRefresh.value += 1
+        }
+    }
+
+    private fun refreshReminderPermissions() {
+        reminderPermissionRefresh.value += 1
+        viewModelScope.launch {
+            repository.rescheduleAllEnabledReminders()
+        }
+    }
+
+    private fun reminderStatusFor(habit: Habit?): ReminderStatus {
+        if (habit == null) return ReminderStatus.Off
+        return ReminderStateRules.status(
+            enabled = habit.reminderEnabled,
+            hour = habit.reminderHour,
+            minute = habit.reminderMinute,
+            hasNotificationPermission = reminderPermissionChecker.hasNotificationPermission(),
+            canScheduleExactAlarms = reminderPermissionChecker.canScheduleExactAlarms(),
+        )
+    }
+
     private fun today(): LocalDate = LocalDate.now(clock)
 
     private data class CoreState(
@@ -280,6 +434,15 @@ class HomeViewModel(
         val marksByDate: Map<LocalDate, HabitDayMark>,
         val weeklyCompletedCount: Int,
         val streakCount: Int,
+        val reminderStatus: ReminderStatus,
+    )
+
+    private data class ChromeWithoutReminderState(
+        val isEditingTitle: Boolean,
+        val titleDraft: String,
+        val showCreateHabitDialog: Boolean,
+        val showDeleteHabitDialog: Boolean,
+        val showYearOverview: Boolean,
     )
 
     private data class ChromeState(
@@ -288,6 +451,8 @@ class HomeViewModel(
         val showCreateHabitDialog: Boolean,
         val showDeleteHabitDialog: Boolean,
         val showYearOverview: Boolean,
+        val reminderDialog: ReminderDialogUiState?,
+        val shouldRequestNotificationPermission: Boolean,
     )
 
     private data class ActiveSelectionResolution(
@@ -298,15 +463,30 @@ class HomeViewModel(
 
     class Factory(
         private val repository: HabitRepository,
+        private val reminderPermissionChecker: ReminderPermissionChecker,
         private val clock: Clock = Clock.systemDefaultZone(),
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(HomeViewModel::class.java)) {
-                return HomeViewModel(repository, clock) as T
+                return HomeViewModel(repository, reminderPermissionChecker, clock) as T
             }
             error("Unknown ViewModel class: ${modelClass.name}")
         }
     }
 
+    private data class ReminderDraft(
+        val enabled: Boolean,
+        val hour: Int?,
+        val minute: Int?,
+        val message: String,
+    )
+
+    private data class ReminderDraftState(
+        val visible: Boolean,
+        val enabled: Boolean,
+        val hour: Int?,
+        val minute: Int?,
+        val message: String,
+    )
 }

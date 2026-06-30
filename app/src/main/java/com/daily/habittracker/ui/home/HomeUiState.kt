@@ -1,6 +1,7 @@
 package com.daily.habittracker.ui.home
 
 import com.daily.habittracker.domain.logic.CalendarBuilder
+import com.daily.habittracker.domain.logic.ReminderStatus
 import com.daily.habittracker.domain.model.Habit
 import com.daily.habittracker.domain.model.MonthUiModel
 import com.daily.habittracker.domain.model.YearOverviewUiModel
@@ -26,4 +27,15 @@ data class HomeUiState(
     val showDeleteHabitDialog: Boolean = false,
     val showYearOverview: Boolean = false,
     val yearOverview: YearOverviewUiModel? = null,
+    val reminderStatus: ReminderStatus = ReminderStatus.Off,
+    val reminderDialog: ReminderDialogUiState? = null,
+    val shouldRequestNotificationPermission: Boolean = false,
+)
+
+data class ReminderDialogUiState(
+    val enabled: Boolean,
+    val hour: Int?,
+    val minute: Int?,
+    val message: String,
+    val status: ReminderStatus,
 )

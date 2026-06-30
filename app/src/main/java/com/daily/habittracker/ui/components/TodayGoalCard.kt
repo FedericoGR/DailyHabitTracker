@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.daily.habittracker.R
+import com.daily.habittracker.domain.logic.ReminderStatus
 import com.daily.habittracker.ui.theme.DailyColors
 
 @OptIn(ExperimentalAnimationApi::class)
@@ -68,6 +70,8 @@ fun TodayGoalCard(
     onTitleDraftChanged: (String) -> Unit,
     onCommitTitle: () -> Unit,
     onCancelTitle: () -> Unit,
+    reminderStatus: ReminderStatus,
+    onReminder: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -99,6 +103,17 @@ fun TodayGoalCard(
                 modifier = Modifier.padding(start = 12.dp),
             )
             Spacer(modifier = Modifier.weight(1f))
+            IconButton(
+                onClick = onReminder,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Alarm,
+                    contentDescription = stringResource(id = R.string.configure_reminder),
+                    tint = reminderIconColor(reminderStatus),
+                    modifier = Modifier.size(17.dp),
+                )
+            }
             IconButton(
                 onClick = onDelete,
                 modifier = Modifier.size(32.dp),
@@ -147,11 +162,22 @@ fun TodayGoalCard(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = stringResource(id = R.string.goal_supporting_text),
-                color = DailyColors.TextTertiary,
-                style = MaterialTheme.typography.bodySmall,
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(id = R.string.goal_supporting_text),
+                    color = DailyColors.TextTertiary,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = stringResource(id = reminderStatusText(reminderStatus)),
+                    color = reminderIconColor(reminderStatus),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Spacer(modifier = Modifier.weight(1f))
             if (isEditing) {
                 Text(
@@ -163,6 +189,22 @@ fun TodayGoalCard(
         }
     }
 }
+
+private fun reminderStatusText(status: ReminderStatus): Int =
+    when (status) {
+        ReminderStatus.Off -> R.string.reminder_off
+        ReminderStatus.Scheduled -> R.string.reminder_scheduled
+        ReminderStatus.NotificationPermissionNeeded -> R.string.notification_permission_needed
+        ReminderStatus.ExactAlarmPermissionNeeded -> R.string.exact_alarm_permission_needed
+        ReminderStatus.TimeRequired -> R.string.time_required
+    }
+
+private fun reminderIconColor(status: ReminderStatus) =
+    when (status) {
+        ReminderStatus.Scheduled -> DailyColors.Primary
+        ReminderStatus.Off -> DailyColors.TextTertiary
+        else -> DailyColors.TextSecondary
+    }
 
 @Composable
 private fun InlineTitleEditor(

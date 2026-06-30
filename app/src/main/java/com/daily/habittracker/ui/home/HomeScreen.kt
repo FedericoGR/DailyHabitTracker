@@ -1,6 +1,13 @@
 package com.daily.habittracker.ui.home
 
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +30,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +43,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.daily.habittracker.R
 import com.daily.habittracker.domain.logic.GreetingKey
 import com.daily.habittracker.domain.logic.HeaderCopyRules
@@ -43,6 +56,7 @@ import com.daily.habittracker.ui.components.DeleteHabitDialog
 import com.daily.habittracker.ui.components.EmptyGoalCard
 import com.daily.habittracker.ui.components.HabitChipRow
 import com.daily.habittracker.ui.components.MonthCalendar
+import com.daily.habittracker.ui.components.ReminderDialog
 import com.daily.habittracker.ui.components.TodayGoalCard
 import com.daily.habittracker.ui.components.WeeklyProgressCard
 import com.daily.habittracker.ui.components.YearOverviewBottomSheet
@@ -73,6 +87,37 @@ private fun HomeContent(
     uiState: HomeUiState,
     onEvent: (HomeEvent) -> Unit,
 ) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        onEvent(HomeEvent.NotificationPermissionResult(granted))
+    }
+
+    LaunchedEffect(uiState.shouldRequestNotificationPermission) {
+        if (uiState.shouldRequestNotificationPermission) {
+            onEvent(HomeEvent.NotificationPermissionRequestShown)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                onEvent(HomeEvent.NotificationPermissionResult(true))
+            }
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                onEvent(HomeEvent.RefreshReminderPermissions)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -100,6 +145,27 @@ private fun HomeContent(
             DeleteHabitDialog(
                 onDismiss = { onEvent(HomeEvent.DismissDeleteHabit) },
                 onDelete = { onEvent(HomeEvent.ConfirmDeleteHabit) },
+            )
+        }
+
+        val reminderDialog = uiState.reminderDialog
+        if (reminderDialog != null) {
+            ReminderDialog(
+                state = reminderDialog,
+                onDismiss = { onEvent(HomeEvent.DismissReminderDialog) },
+                onEnabledChanged = { enabled -> onEvent(HomeEvent.ReminderEnabledChanged(enabled)) },
+                onTimeChanged = { hour, minute -> onEvent(HomeEvent.ReminderTimeChanged(hour, minute)) },
+                onMessageChanged = { message -> onEvent(HomeEvent.ReminderMessageChanged(message)) },
+                onOpenExactAlarmSettings = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        val intent = Intent(
+                            Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                            Uri.parse("package:${context.packageName}"),
+                        )
+                        runCatching { context.startActivity(intent) }
+                    }
+                },
+                onSave = { onEvent(HomeEvent.SaveReminderClicked) },
             )
         }
 
@@ -154,6 +220,8 @@ private fun HabitHome(
                 onTitleDraftChanged = { title -> onEvent(HomeEvent.TitleDraftChanged(title)) },
                 onCommitTitle = { onEvent(HomeEvent.CommitTitleEditing) },
                 onCancelTitle = { onEvent(HomeEvent.CancelTitleEditing) },
+                reminderStatus = uiState.reminderStatus,
+                onReminder = { onEvent(HomeEvent.OpenReminderDialog) },
                 onDelete = { onEvent(HomeEvent.DeleteHabitClicked) },
                 modifier = Modifier
                     .fillMaxWidth()

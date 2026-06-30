@@ -26,6 +26,7 @@ Daily is a minimal Android-first habit tracker built as a local-first MVP. It is
 - Weekly progress.
 - Active streak pill.
 - Read-only yearly overview bottom sheet.
+- Per-habit local daily reminders with exact time and custom message.
 - Empty state for first use.
 - Local persistence across app restarts.
 
@@ -37,9 +38,17 @@ Daily is a minimal Android-first habit tracker built as a local-first MVP. It is
 - Analytics
 - Social
 - Achievements
-- Reminders
 - Settings
 - Custom colors, icons, descriptions, or frequencies
+
+## Reminders
+
+Reminders are local and configured per habit. Each habit can have one daily reminder with an exact time and a custom notification message.
+
+Android permissions used:
+
+- Notifications: requested only when saving an enabled reminder.
+- Exact alarms: required when Android restricts exact alarm scheduling. The app opens system settings instead of silently falling back to inexact alarms.
 
 ## Test And Build
 
@@ -80,7 +89,8 @@ Or on macOS/Linux:
 - `unmarked` days are not stored. Room only stores `Completed` and `Missed`.
 - `HabitDayMarkEntity` uses a composite primary key of `habitId + date`.
 - Habit deletion is a hard delete with `ON DELETE CASCADE` for daily marks.
+- Habit deletion also cancels its local reminder.
 - DataStore stores only the active habit id.
 - Calendar, title, weekly progress, and streak rules live in pure Kotlin logic classes for fast tests.
-- UI strings live in `strings.xml`; the MVP copy is English and can be localized later.
+- UI strings live in `strings.xml` and `values-es/strings.xml`; Android picks English or Spanish from the system language.
 - The theme ignores light mode and keeps the app dark-only to match the mockups.

@@ -19,7 +19,17 @@ interface HabitRepository {
         title: String,
     )
 
+    suspend fun updateHabitReminder(
+        habitId: String,
+        enabled: Boolean,
+        hour: Int?,
+        minute: Int?,
+        message: String?,
+    )
+
     suspend fun deleteHabit(habitId: String)
+
+    suspend fun rescheduleAllEnabledReminders()
 
     suspend fun setDayMark(
         habitId: String,

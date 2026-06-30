@@ -19,4 +19,13 @@ sealed interface HomeEvent {
     data object ConfirmDeleteHabit : HomeEvent
     data object ShowYearOverview : HomeEvent
     data object DismissYearOverview : HomeEvent
+    data object OpenReminderDialog : HomeEvent
+    data object DismissReminderDialog : HomeEvent
+    data class ReminderEnabledChanged(val enabled: Boolean) : HomeEvent
+    data class ReminderTimeChanged(val hour: Int, val minute: Int) : HomeEvent
+    data class ReminderMessageChanged(val message: String) : HomeEvent
+    data object SaveReminderClicked : HomeEvent
+    data object NotificationPermissionRequestShown : HomeEvent
+    data class NotificationPermissionResult(val granted: Boolean) : HomeEvent
+    data object RefreshReminderPermissions : HomeEvent
 }

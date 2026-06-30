@@ -6,6 +6,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.daily.habittracker.data.local.DailyDatabase
 import com.daily.habittracker.data.local.PreferencesDataSource
+import com.daily.habittracker.data.reminders.AndroidHabitReminderScheduler
+import com.daily.habittracker.data.reminders.ReminderPermissionChecker
 import com.daily.habittracker.data.repository.HabitRepositoryImpl
 import com.daily.habittracker.ui.home.HomeScreen
 import com.daily.habittracker.ui.home.HomeViewModel
@@ -13,16 +15,34 @@ import com.daily.habittracker.ui.home.HomeViewModel
 @Composable
 fun DailyApp() {
     val context = LocalContext.current.applicationContext
-    val repository = remember {
+    val appDependencies = remember {
         val database = DailyDatabase.create(context)
-        HabitRepositoryImpl(
+        val permissionChecker = ReminderPermissionChecker(context)
+        val reminderScheduler = AndroidHabitReminderScheduler(
+            context = context,
             habitDao = database.habitDao(),
-            preferencesDataSource = PreferencesDataSource(context),
+            permissionChecker = permissionChecker,
+        )
+        DailyAppDependencies(
+            repository = HabitRepositoryImpl(
+                habitDao = database.habitDao(),
+                preferencesDataSource = PreferencesDataSource(context),
+                reminderScheduler = reminderScheduler,
+            ),
+            reminderPermissionChecker = permissionChecker,
         )
     }
     val viewModel: HomeViewModel = viewModel(
-        factory = HomeViewModel.Factory(repository),
+        factory = HomeViewModel.Factory(
+            repository = appDependencies.repository,
+            reminderPermissionChecker = appDependencies.reminderPermissionChecker,
+        ),
     )
 
     HomeScreen(viewModel = viewModel)
 }
+
+private data class DailyAppDependencies(
+    val repository: HabitRepositoryImpl,
+    val reminderPermissionChecker: ReminderPermissionChecker,
+)

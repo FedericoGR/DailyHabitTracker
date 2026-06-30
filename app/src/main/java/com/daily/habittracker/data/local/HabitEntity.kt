@@ -10,6 +10,11 @@ data class HabitEntity(
     val title: String,
     val createdAt: Long,
     val updatedAt: Long,
+    val reminderEnabled: Boolean = false,
+    val reminderHour: Int? = null,
+    val reminderMinute: Int? = null,
+    val reminderMessage: String? = null,
+    val reminderUpdatedAt: Long? = null,
 )
 
 fun HabitEntity.toDomain(): Habit =
@@ -18,6 +23,11 @@ fun HabitEntity.toDomain(): Habit =
         title = title,
         createdAt = createdAt,
         updatedAt = updatedAt,
+        reminderEnabled = reminderEnabled,
+        reminderHour = reminderHour,
+        reminderMinute = reminderMinute,
+        reminderMessage = reminderMessage,
+        reminderUpdatedAt = reminderUpdatedAt,
     )
 
 fun Habit.toEntity(): HabitEntity =
@@ -26,4 +36,9 @@ fun Habit.toEntity(): HabitEntity =
         title = title,
         createdAt = createdAt,
         updatedAt = updatedAt,
+        reminderEnabled = reminderEnabled,
+        reminderHour = reminderHour,
+        reminderMinute = reminderMinute,
+        reminderMessage = reminderMessage,
+        reminderUpdatedAt = reminderUpdatedAt,
     )
