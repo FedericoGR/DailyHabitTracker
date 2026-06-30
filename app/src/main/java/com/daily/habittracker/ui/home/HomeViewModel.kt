@@ -7,12 +7,14 @@ import com.daily.habittracker.data.reminders.ReminderPermissionChecker
 import com.daily.habittracker.data.repository.HabitRepository
 import com.daily.habittracker.domain.logic.CalendarBuilder
 import com.daily.habittracker.domain.logic.HabitCalculations
+import com.daily.habittracker.domain.logic.HabitStatsRules
 import com.daily.habittracker.domain.logic.HabitTitleRules
 import com.daily.habittracker.domain.logic.ReminderMessageRules
 import com.daily.habittracker.domain.logic.ReminderStateRules
 import com.daily.habittracker.domain.logic.ReminderStatus
 import com.daily.habittracker.domain.model.Habit
 import com.daily.habittracker.domain.model.HabitDayMark
+import com.daily.habittracker.domain.model.HabitStatsUiModel
 import java.time.Clock
 import java.time.LocalDate
 import java.time.YearMonth
@@ -39,6 +41,7 @@ class HomeViewModel(
     private val showCreateHabitDialog = kotlinx.coroutines.flow.MutableStateFlow(false)
     private val showDeleteHabitDialog = kotlinx.coroutines.flow.MutableStateFlow(false)
     private val showYearOverview = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private val overviewYear = kotlinx.coroutines.flow.MutableStateFlow(YearMonth.now(clock).year)
     private val showReminderDialog = kotlinx.coroutines.flow.MutableStateFlow(false)
     private val reminderDraftEnabled = kotlinx.coroutines.flow.MutableStateFlow(false)
     private val reminderDraftHour = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
@@ -110,6 +113,11 @@ class HomeViewModel(
             } else {
                 HabitCalculations.streakCount(marksByDate, today)
             },
+            habitStats = if (activeHabit == null) {
+                HabitStatsUiModel()
+            } else {
+                HabitStatsRules.calculateStats(marksByDate, today)
+            },
             reminderStatus = reminderStatusFor(activeHabit),
         )
     }
@@ -153,19 +161,30 @@ class HomeViewModel(
         }
     }
 
+    private val yearOverviewChromeState = combine(
+        showYearOverview,
+        overviewYear,
+    ) { visible, year ->
+        YearOverviewChromeState(
+            visible = visible,
+            year = year,
+        )
+    }
+
     private val chromeWithoutReminderState = combine(
         isEditingTitle,
         titleDraft,
         showCreateHabitDialog,
         showDeleteHabitDialog,
-        showYearOverview,
+        yearOverviewChromeState,
     ) { editing, draft, createDialog, deleteDialog, yearOverview ->
         ChromeWithoutReminderState(
             isEditingTitle = editing,
             titleDraft = draft,
             showCreateHabitDialog = createDialog,
             showDeleteHabitDialog = deleteDialog,
-            showYearOverview = yearOverview,
+            showYearOverview = yearOverview.visible,
+            overviewYear = yearOverview.year,
         )
     }
 
@@ -180,6 +199,7 @@ class HomeViewModel(
             showCreateHabitDialog = chrome.showCreateHabitDialog,
             showDeleteHabitDialog = chrome.showDeleteHabitDialog,
             showYearOverview = chrome.showYearOverview,
+            overviewYear = chrome.overviewYear,
             reminderDialog = reminderDialog,
             shouldRequestNotificationPermission = requestNotificationPermission,
         )
@@ -195,14 +215,16 @@ class HomeViewModel(
             month = core.month,
             weeklyCompletedCount = core.weeklyCompletedCount,
             streakCount = core.streakCount,
+            habitStats = core.habitStats,
             isEditingTitle = chrome.isEditingTitle,
             titleDraft = chrome.titleDraft,
             showCreateHabitDialog = chrome.showCreateHabitDialog,
             showDeleteHabitDialog = chrome.showDeleteHabitDialog,
             showYearOverview = chrome.showYearOverview,
+            overviewYear = chrome.overviewYear,
             yearOverview = if (chrome.showYearOverview && core.activeHabit != null) {
                 CalendarBuilder.buildYear(
-                    year = core.selectedMonth.year,
+                    year = chrome.overviewYear,
                     marksByDate = core.marksByDate,
                     today = today(),
                 )
@@ -263,8 +285,10 @@ class HomeViewModel(
             HomeEvent.DeleteHabitClicked -> showDeleteHabitDialog.value = true
             HomeEvent.DismissDeleteHabit -> showDeleteHabitDialog.value = false
             HomeEvent.ConfirmDeleteHabit -> deleteActiveHabit()
-            HomeEvent.ShowYearOverview -> showYearOverview.value = true
+            HomeEvent.ShowYearOverview -> showYearOverview()
             HomeEvent.DismissYearOverview -> showYearOverview.value = false
+            HomeEvent.PreviousOverviewYear -> overviewYear.value -= 1
+            HomeEvent.NextOverviewYear -> overviewYear.value += 1
             HomeEvent.OpenReminderDialog -> openReminderDialog()
             HomeEvent.DismissReminderDialog -> showReminderDialog.value = false
             is HomeEvent.ReminderEnabledChanged -> reminderDraftEnabled.value = event.enabled
@@ -355,6 +379,11 @@ class HomeViewModel(
         }
     }
 
+    private fun showYearOverview() {
+        overviewYear.value = YearMonth.now(clock).year
+        showYearOverview.value = true
+    }
+
     private fun openReminderDialog() {
         val habit = uiState.value.activeHabit ?: return
         reminderDraftEnabled.value = habit.reminderEnabled
@@ -434,7 +463,13 @@ class HomeViewModel(
         val marksByDate: Map<LocalDate, HabitDayMark>,
         val weeklyCompletedCount: Int,
         val streakCount: Int,
+        val habitStats: HabitStatsUiModel,
         val reminderStatus: ReminderStatus,
+    )
+
+    private data class YearOverviewChromeState(
+        val visible: Boolean,
+        val year: Int,
     )
 
     private data class ChromeWithoutReminderState(
@@ -443,6 +478,7 @@ class HomeViewModel(
         val showCreateHabitDialog: Boolean,
         val showDeleteHabitDialog: Boolean,
         val showYearOverview: Boolean,
+        val overviewYear: Int,
     )
 
     private data class ChromeState(
@@ -451,6 +487,7 @@ class HomeViewModel(
         val showCreateHabitDialog: Boolean,
         val showDeleteHabitDialog: Boolean,
         val showYearOverview: Boolean,
+        val overviewYear: Int,
         val reminderDialog: ReminderDialogUiState?,
         val shouldRequestNotificationPermission: Boolean,
     )

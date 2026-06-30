@@ -173,6 +173,9 @@ private fun HomeContent(
         if (uiState.showYearOverview && yearOverview != null) {
             YearOverviewBottomSheet(
                 yearOverview = yearOverview,
+                stats = uiState.habitStats,
+                onPreviousYear = { onEvent(HomeEvent.PreviousOverviewYear) },
+                onNextYear = { onEvent(HomeEvent.NextOverviewYear) },
                 onDismiss = { onEvent(HomeEvent.DismissYearOverview) },
             )
         }

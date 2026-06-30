@@ -23,6 +23,16 @@
     <string name="streak_content_description">%1$d day streak</string>
     <string name="year_overview_title">%1$d Overview</string>
     <string name="year_overview_subtitle">Your habit history at a glance</string>
+    <string name="previous_year">Previous year</string>
+    <string name="next_year">Next year</string>
+    <string name="stat_current_streak">Current streak</string>
+    <string name="stat_best_streak">Best streak</string>
+    <string name="stat_this_month">This month</string>
+    <string name="stat_completion">Completion</string>
+    <string name="stat_total_completed">Total completed</string>
+    <string name="stat_days_value">%1$d days</string>
+    <string name="stat_count_value">%1$d</string>
+    <string name="stat_percent_value">%1$d%%</string>
     <string name="previous_month">Previous month</string>
     <string name="next_month">Next month</string>
     <string name="open_year_overview">Open year overview</string>

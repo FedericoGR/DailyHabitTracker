@@ -17,6 +17,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.daily.habittracker.R
 import com.daily.habittracker.domain.model.CalendarDayUiModel
 import com.daily.habittracker.domain.model.HabitDayStatus
+import com.daily.habittracker.domain.model.HabitStatsUiModel
 import com.daily.habittracker.domain.model.MonthUiModel
 import com.daily.habittracker.domain.model.YearOverviewUiModel
 import com.daily.habittracker.ui.theme.DailyColors
@@ -46,6 +49,9 @@ import java.util.Locale
 @Composable
 fun YearOverviewBottomSheet(
     yearOverview: YearOverviewUiModel,
+    stats: HabitStatsUiModel,
+    onPreviousYear: () -> Unit,
+    onNextYear: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(
@@ -74,12 +80,37 @@ fun YearOverviewBottomSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(id = R.string.year_overview_title, yearOverview.year),
-                        color = DailyColors.TextPrimary,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(
+                            onClick = onPreviousYear,
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                                contentDescription = stringResource(id = R.string.previous_year),
+                                tint = DailyColors.TextSecondary,
+                            )
+                        }
+                        Text(
+                            text = stringResource(id = R.string.year_overview_title, yearOverview.year),
+                            color = DailyColors.TextPrimary,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                        IconButton(
+                            onClick = onNextYear,
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = stringResource(id = R.string.next_year),
+                                tint = DailyColors.TextSecondary,
+                            )
+                        }
+                    }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = stringResource(id = R.string.year_overview_subtitle),
@@ -104,6 +135,10 @@ fun YearOverviewBottomSheet(
 
             Spacer(modifier = Modifier.height(20.dp))
 
+            YearStats(stats = stats)
+
+            Spacer(modifier = Modifier.height(18.dp))
+
             yearOverview.months.chunked(3).forEach { rowMonths ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -123,6 +158,92 @@ fun YearOverviewBottomSheet(
         }
     }
 }
+
+@Composable
+private fun YearStats(
+    stats: HabitStatsUiModel,
+) {
+    val statItems = listOf(
+        StatItem(
+            label = stringResource(id = R.string.stat_current_streak),
+            value = stringResource(id = R.string.stat_days_value, stats.currentStreak),
+        ),
+        StatItem(
+            label = stringResource(id = R.string.stat_best_streak),
+            value = stringResource(id = R.string.stat_days_value, stats.bestStreak),
+        ),
+        StatItem(
+            label = stringResource(id = R.string.stat_this_month),
+            value = stringResource(id = R.string.stat_count_value, stats.completedThisMonth),
+        ),
+        StatItem(
+            label = stringResource(id = R.string.stat_completion),
+            value = stringResource(id = R.string.stat_percent_value, stats.completionRateThisMonth),
+        ),
+        StatItem(
+            label = stringResource(id = R.string.stat_total_completed),
+            value = stringResource(id = R.string.stat_count_value, stats.totalCompleted),
+        ),
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        statItems.chunked(2).forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                rowItems.forEach { item ->
+                    StatCard(
+                        item = item,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (rowItems.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatCard(
+    item: StatItem,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(DailyColors.Background.copy(alpha = 0.58f))
+            .border(
+                width = 1.dp,
+                color = DailyColors.Border.copy(alpha = 0.45f),
+                shape = RoundedCornerShape(16.dp),
+            )
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+    ) {
+        Text(
+            text = item.label,
+            color = DailyColors.TextTertiary,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = item.value,
+            color = DailyColors.TextPrimary,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+        )
+    }
+}
+
+private data class StatItem(
+    val label: String,
+    val value: String,
+)
 
 @Composable
 private fun MiniMonthOverview(

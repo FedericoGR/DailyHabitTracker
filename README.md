@@ -25,7 +25,8 @@ Daily is a minimal Android-first habit tracker built as a local-first MVP. It is
 - Future days disabled.
 - Weekly progress.
 - Active streak pill.
-- Read-only yearly overview bottom sheet.
+- Read-only yearly overview bottom sheet with historical year navigation.
+- Simple per-habit stats: current streak, best streak, monthly completed count, monthly completion rate, and total completed.
 - Per-habit local daily reminders with exact time and custom message.
 - Empty state for first use.
 - Local persistence across app restarts.

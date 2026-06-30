@@ -3,6 +3,7 @@ package com.daily.habittracker.ui.home
 import com.daily.habittracker.domain.logic.CalendarBuilder
 import com.daily.habittracker.domain.logic.ReminderStatus
 import com.daily.habittracker.domain.model.Habit
+import com.daily.habittracker.domain.model.HabitStatsUiModel
 import com.daily.habittracker.domain.model.MonthUiModel
 import com.daily.habittracker.domain.model.YearOverviewUiModel
 import java.time.LocalDate
@@ -21,11 +22,13 @@ data class HomeUiState(
     ),
     val weeklyCompletedCount: Int = 0,
     val streakCount: Int = 0,
+    val habitStats: HabitStatsUiModel = HabitStatsUiModel(),
     val isEditingTitle: Boolean = false,
     val titleDraft: String = "",
     val showCreateHabitDialog: Boolean = false,
     val showDeleteHabitDialog: Boolean = false,
     val showYearOverview: Boolean = false,
+    val overviewYear: Int = YearMonth.now().year,
     val yearOverview: YearOverviewUiModel? = null,
     val reminderStatus: ReminderStatus = ReminderStatus.Off,
     val reminderDialog: ReminderDialogUiState? = null,
