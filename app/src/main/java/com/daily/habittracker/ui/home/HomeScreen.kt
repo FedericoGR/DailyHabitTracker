@@ -28,22 +28,26 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -51,10 +55,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.daily.habittracker.R
 import com.daily.habittracker.domain.logic.GreetingKey
 import com.daily.habittracker.domain.logic.HeaderCopyRules
+import com.daily.habittracker.ui.components.BackupActionsRow
 import com.daily.habittracker.ui.components.CreateHabitDialog
 import com.daily.habittracker.ui.components.DeleteHabitDialog
 import com.daily.habittracker.ui.components.EmptyGoalCard
 import com.daily.habittracker.ui.components.HabitChipRow
+import com.daily.habittracker.ui.components.ImportBackupPreviewDialog
 import com.daily.habittracker.ui.components.MonthCalendar
 import com.daily.habittracker.ui.components.ReminderDialog
 import com.daily.habittracker.ui.components.TodayGoalCard
@@ -65,6 +71,9 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun HomeScreen(
@@ -79,6 +88,8 @@ fun HomeScreen(
     HomeContent(
         uiState = uiState,
         onEvent = viewModel::onEvent,
+        exportBackupJson = viewModel::exportBackupJson,
+        previewImportBackupJson = viewModel::previewImportBackupJson,
     )
 }
 
@@ -86,13 +97,39 @@ fun HomeScreen(
 private fun HomeContent(
     uiState: HomeUiState,
     onEvent: (HomeEvent) -> Unit,
+    exportBackupJson: suspend () -> String,
+    previewImportBackupJson: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         onEvent(HomeEvent.NotificationPermissionResult(granted))
+    }
+    val createBackupDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val success = runCatching {
+                val json = exportBackupJson()
+                writeTextToUri(context.contentResolver, uri, json)
+            }.isSuccess
+            onEvent(HomeEvent.ExportBackupFinished(success))
+        }
+    }
+    val openBackupDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching { readTextFromUri(context.contentResolver, uri) }
+                .onSuccess(previewImportBackupJson)
+                .onFailure { onEvent(HomeEvent.ImportBackupFileReadFailed) }
+        }
     }
 
     LaunchedEffect(uiState.shouldRequestNotificationPermission) {
@@ -103,6 +140,28 @@ private fun HomeContent(
             } else {
                 onEvent(HomeEvent.NotificationPermissionResult(true))
             }
+        }
+    }
+
+    LaunchedEffect(uiState.shouldCreateBackupDocument, uiState.suggestedBackupFileName) {
+        if (uiState.shouldCreateBackupDocument) {
+            onEvent(HomeEvent.CreateBackupDocumentLaunched)
+            createBackupDocumentLauncher.launch(uiState.suggestedBackupFileName)
+        }
+    }
+
+    LaunchedEffect(uiState.shouldOpenBackupDocument) {
+        if (uiState.shouldOpenBackupDocument) {
+            onEvent(HomeEvent.OpenBackupDocumentLaunched)
+            openBackupDocumentLauncher.launch(arrayOf("application/json", "text/json", "*/*"))
+        }
+    }
+
+    val backupResultText = backupResultText(uiState.backupResultMessage)
+    LaunchedEffect(uiState.backupResultMessage, backupResultText) {
+        if (backupResultText != null) {
+            snackbarHostState.showSnackbar(backupResultText)
+            onEvent(HomeEvent.BackupResultMessageShown)
         }
     }
 
@@ -126,6 +185,8 @@ private fun HomeContent(
         if (uiState.habits.isEmpty()) {
             EmptyState(
                 onCreateHabit = { onEvent(HomeEvent.CreateHabitClicked) },
+                onExportBackup = { onEvent(HomeEvent.ExportBackupClicked) },
+                onImportBackup = { onEvent(HomeEvent.ImportBackupClicked) },
             )
         } else {
             HabitHome(
@@ -169,6 +230,15 @@ private fun HomeContent(
             )
         }
 
+        val backupPreview = uiState.importBackupPreview
+        if (backupPreview != null) {
+            ImportBackupPreviewDialog(
+                preview = backupPreview,
+                onDismiss = { onEvent(HomeEvent.DismissImportBackupPreview) },
+                onImport = { onEvent(HomeEvent.ConfirmImportBackup) },
+            )
+        }
+
         val yearOverview = uiState.yearOverview
         if (uiState.showYearOverview && yearOverview != null) {
             YearOverviewBottomSheet(
@@ -179,6 +249,14 @@ private fun HomeContent(
                 onDismiss = { onEvent(HomeEvent.DismissYearOverview) },
             )
         }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(16.dp),
+        )
     }
 }
 
@@ -209,6 +287,15 @@ private fun HabitHome(
                 activeHabitId = uiState.activeHabitId,
                 onHabitSelected = { habitId -> onEvent(HomeEvent.SelectHabit(habitId)) },
                 onCreateHabit = { onEvent(HomeEvent.CreateHabitClicked) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 420.dp),
+            )
+        }
+        item {
+            BackupActionsRow(
+                onExport = { onEvent(HomeEvent.ExportBackupClicked) },
+                onImport = { onEvent(HomeEvent.ImportBackupClicked) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 420.dp),
@@ -258,6 +345,8 @@ private fun HabitHome(
 @Composable
 private fun EmptyState(
     onCreateHabit: () -> Unit,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier
@@ -271,6 +360,15 @@ private fun EmptyState(
         item {
             Header(
                 headlineMode = HeaderMode.Empty,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 420.dp),
+            )
+        }
+        item {
+            BackupActionsRow(
+                onExport = onExportBackup,
+                onImport = onImportBackup,
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 420.dp),
@@ -415,3 +513,37 @@ private enum class HeaderMode {
     Home,
     Empty,
 }
+
+@Composable
+private fun backupResultText(message: BackupResultMessage?): String? =
+    when (message) {
+        BackupResultMessage.Exported -> stringResource(id = R.string.backup_exported)
+        BackupResultMessage.ExportFailed -> stringResource(id = R.string.export_failed)
+        BackupResultMessage.Imported -> stringResource(id = R.string.backup_imported)
+        BackupResultMessage.ImportFailed -> stringResource(id = R.string.import_failed)
+        BackupResultMessage.InvalidBackup -> stringResource(id = R.string.invalid_backup_file)
+        BackupResultMessage.UnsupportedVersion -> stringResource(id = R.string.unsupported_backup_version)
+        null -> null
+    }
+
+private suspend fun writeTextToUri(
+    contentResolver: android.content.ContentResolver,
+    uri: Uri,
+    text: String,
+) {
+    withContext(Dispatchers.IO) {
+        contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
+            writer.write(text)
+        } ?: error("Unable to open output stream")
+    }
+}
+
+private suspend fun readTextFromUri(
+    contentResolver: android.content.ContentResolver,
+    uri: Uri,
+): String =
+    withContext(Dispatchers.IO) {
+        contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
+            reader.readText()
+        } ?: error("Unable to open input stream")
+    }

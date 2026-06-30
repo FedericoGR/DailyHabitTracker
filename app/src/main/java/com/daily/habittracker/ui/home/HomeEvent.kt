@@ -30,4 +30,13 @@ sealed interface HomeEvent {
     data object NotificationPermissionRequestShown : HomeEvent
     data class NotificationPermissionResult(val granted: Boolean) : HomeEvent
     data object RefreshReminderPermissions : HomeEvent
+    data object ExportBackupClicked : HomeEvent
+    data object CreateBackupDocumentLaunched : HomeEvent
+    data class ExportBackupFinished(val success: Boolean) : HomeEvent
+    data object ImportBackupClicked : HomeEvent
+    data object OpenBackupDocumentLaunched : HomeEvent
+    data object ImportBackupFileReadFailed : HomeEvent
+    data object DismissImportBackupPreview : HomeEvent
+    data object ConfirmImportBackup : HomeEvent
+    data object BackupResultMessageShown : HomeEvent
 }

@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
@@ -16,11 +17,20 @@ interface HabitDao {
     @Query("SELECT * FROM habits WHERE id = :habitId LIMIT 1")
     suspend fun getHabitById(habitId: String): HabitEntity?
 
+    @Query("SELECT * FROM habits ORDER BY createdAt ASC")
+    suspend fun getAllHabits(): List<HabitEntity>
+
     @Query("SELECT * FROM habit_day_marks WHERE habitId = :habitId ORDER BY date ASC")
     fun observeMarksForHabit(habitId: String): Flow<List<HabitDayMarkEntity>>
 
+    @Query("SELECT * FROM habit_day_marks ORDER BY habitId ASC, date ASC")
+    suspend fun getAllMarks(): List<HabitDayMarkEntity>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertHabit(habit: HabitEntity)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertHabits(habits: List<HabitEntity>)
 
     @Delete
     suspend fun deleteHabit(habit: HabitEntity)
@@ -62,6 +72,30 @@ interface HabitDao {
     @Upsert
     suspend fun upsertDayMark(mark: HabitDayMarkEntity)
 
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertDayMarks(marks: List<HabitDayMarkEntity>)
+
     @Query("DELETE FROM habit_day_marks WHERE habitId = :habitId AND date = :date")
     suspend fun deleteDayMark(habitId: String, date: String)
+
+    @Query("DELETE FROM habit_day_marks")
+    suspend fun deleteAllDayMarks()
+
+    @Query("DELETE FROM habits")
+    suspend fun deleteAllHabits()
+
+    @Transaction
+    suspend fun replaceAllData(
+        habits: List<HabitEntity>,
+        marks: List<HabitDayMarkEntity>,
+    ) {
+        deleteAllDayMarks()
+        deleteAllHabits()
+        if (habits.isNotEmpty()) {
+            insertHabits(habits)
+        }
+        if (marks.isNotEmpty()) {
+            insertDayMarks(marks)
+        }
+    }
 }

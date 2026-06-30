@@ -33,6 +33,11 @@ data class HomeUiState(
     val reminderStatus: ReminderStatus = ReminderStatus.Off,
     val reminderDialog: ReminderDialogUiState? = null,
     val shouldRequestNotificationPermission: Boolean = false,
+    val shouldCreateBackupDocument: Boolean = false,
+    val shouldOpenBackupDocument: Boolean = false,
+    val suggestedBackupFileName: String = "",
+    val importBackupPreview: ImportBackupPreviewUiState? = null,
+    val backupResultMessage: BackupResultMessage? = null,
 )
 
 data class ReminderDialogUiState(
@@ -42,3 +47,20 @@ data class ReminderDialogUiState(
     val message: String,
     val status: ReminderStatus,
 )
+
+data class ImportBackupPreviewUiState(
+    val exportedAt: String?,
+    val schemaVersion: Int,
+    val habitCount: Int,
+    val markCount: Int,
+    val enabledReminderCount: Int,
+)
+
+enum class BackupResultMessage {
+    Exported,
+    ExportFailed,
+    Imported,
+    ImportFailed,
+    InvalidBackup,
+    UnsupportedVersion,
+}

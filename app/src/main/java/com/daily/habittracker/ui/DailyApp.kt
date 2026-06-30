@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.daily.habittracker.data.backup.BackupRepositoryImpl
 import com.daily.habittracker.data.local.DailyDatabase
 import com.daily.habittracker.data.local.PreferencesDataSource
 import com.daily.habittracker.data.reminders.AndroidHabitReminderScheduler
@@ -17,6 +18,7 @@ fun DailyApp() {
     val context = LocalContext.current.applicationContext
     val appDependencies = remember {
         val database = DailyDatabase.create(context)
+        val preferencesDataSource = PreferencesDataSource(context)
         val permissionChecker = ReminderPermissionChecker(context)
         val reminderScheduler = AndroidHabitReminderScheduler(
             context = context,
@@ -26,16 +28,22 @@ fun DailyApp() {
         DailyAppDependencies(
             repository = HabitRepositoryImpl(
                 habitDao = database.habitDao(),
-                preferencesDataSource = PreferencesDataSource(context),
+                preferencesDataSource = preferencesDataSource,
                 reminderScheduler = reminderScheduler,
             ),
             reminderPermissionChecker = permissionChecker,
+            backupRepository = BackupRepositoryImpl(
+                habitDao = database.habitDao(),
+                preferencesDataSource = preferencesDataSource,
+                reminderScheduler = reminderScheduler,
+            ),
         )
     }
     val viewModel: HomeViewModel = viewModel(
         factory = HomeViewModel.Factory(
             repository = appDependencies.repository,
             reminderPermissionChecker = appDependencies.reminderPermissionChecker,
+            backupRepository = appDependencies.backupRepository,
         ),
     )
 
@@ -45,4 +53,5 @@ fun DailyApp() {
 private data class DailyAppDependencies(
     val repository: HabitRepositoryImpl,
     val reminderPermissionChecker: ReminderPermissionChecker,
+    val backupRepository: BackupRepositoryImpl,
 )

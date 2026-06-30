@@ -3,6 +3,10 @@ package com.daily.habittracker.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.daily.habittracker.data.backup.BackupRepository
+import com.daily.habittracker.data.backup.BackupValidationError
+import com.daily.habittracker.data.backup.BackupValidationResult
+import com.daily.habittracker.data.backup.DailyBackup
 import com.daily.habittracker.data.reminders.ReminderPermissionChecker
 import com.daily.habittracker.data.repository.HabitRepository
 import com.daily.habittracker.domain.logic.CalendarBuilder
@@ -18,6 +22,7 @@ import com.daily.habittracker.domain.model.HabitStatsUiModel
 import java.time.Clock
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +38,7 @@ import kotlinx.coroutines.launch
 class HomeViewModel(
     private val repository: HabitRepository,
     private val reminderPermissionChecker: ReminderPermissionChecker,
+    private val backupRepository: BackupRepository,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
     private val selectedMonth = kotlinx.coroutines.flow.MutableStateFlow(YearMonth.now(clock))
@@ -49,7 +55,12 @@ class HomeViewModel(
     private val reminderDraftMessage = kotlinx.coroutines.flow.MutableStateFlow("")
     private val reminderPermissionRefresh = kotlinx.coroutines.flow.MutableStateFlow(0)
     private val shouldRequestNotificationPermission = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private val shouldCreateBackupDocument = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private val shouldOpenBackupDocument = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private val importBackupPreview = kotlinx.coroutines.flow.MutableStateFlow<ImportBackupPreviewUiState?>(null)
+    private val backupResultMessage = kotlinx.coroutines.flow.MutableStateFlow<BackupResultMessage?>(null)
     private var pendingReminderSave: ReminderDraft? = null
+    private var pendingBackupImport: DailyBackup? = null
 
     private val habits = repository.habits.stateIn(
         scope = viewModelScope,
@@ -192,7 +203,8 @@ class HomeViewModel(
         chromeWithoutReminderState,
         reminderDialogState,
         shouldRequestNotificationPermission,
-    ) { chrome, reminderDialog, requestNotificationPermission ->
+        backupChromeState(),
+    ) { chrome, reminderDialog, requestNotificationPermission, backupChrome ->
         ChromeState(
             isEditingTitle = chrome.isEditingTitle,
             titleDraft = chrome.titleDraft,
@@ -202,6 +214,11 @@ class HomeViewModel(
             overviewYear = chrome.overviewYear,
             reminderDialog = reminderDialog,
             shouldRequestNotificationPermission = requestNotificationPermission,
+            shouldCreateBackupDocument = backupChrome.shouldCreateBackupDocument,
+            shouldOpenBackupDocument = backupChrome.shouldOpenBackupDocument,
+            suggestedBackupFileName = backupChrome.suggestedBackupFileName,
+            importBackupPreview = backupChrome.importBackupPreview,
+            backupResultMessage = backupChrome.backupResultMessage,
         )
     }
 
@@ -234,6 +251,11 @@ class HomeViewModel(
             reminderStatus = core.reminderStatus,
             reminderDialog = chrome.reminderDialog,
             shouldRequestNotificationPermission = chrome.shouldRequestNotificationPermission,
+            shouldCreateBackupDocument = chrome.shouldCreateBackupDocument,
+            shouldOpenBackupDocument = chrome.shouldOpenBackupDocument,
+            suggestedBackupFileName = chrome.suggestedBackupFileName,
+            importBackupPreview = chrome.importBackupPreview,
+            backupResultMessage = chrome.backupResultMessage,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -303,6 +325,47 @@ class HomeViewModel(
             HomeEvent.NotificationPermissionRequestShown -> shouldRequestNotificationPermission.value = false
             is HomeEvent.NotificationPermissionResult -> notificationPermissionResult()
             HomeEvent.RefreshReminderPermissions -> refreshReminderPermissions()
+            HomeEvent.ExportBackupClicked -> shouldCreateBackupDocument.value = true
+            HomeEvent.CreateBackupDocumentLaunched -> shouldCreateBackupDocument.value = false
+            is HomeEvent.ExportBackupFinished -> {
+                backupResultMessage.value = if (event.success) {
+                    BackupResultMessage.Exported
+                } else {
+                    BackupResultMessage.ExportFailed
+                }
+            }
+            HomeEvent.ImportBackupClicked -> shouldOpenBackupDocument.value = true
+            HomeEvent.OpenBackupDocumentLaunched -> shouldOpenBackupDocument.value = false
+            HomeEvent.ImportBackupFileReadFailed -> backupResultMessage.value = BackupResultMessage.ImportFailed
+            HomeEvent.DismissImportBackupPreview -> dismissImportBackupPreview()
+            HomeEvent.ConfirmImportBackup -> importPendingBackup()
+            HomeEvent.BackupResultMessageShown -> backupResultMessage.value = null
+        }
+    }
+
+    suspend fun exportBackupJson(): String =
+        backupRepository.exportBackupJson()
+
+    fun previewImportBackupJson(json: String) {
+        when (val result = backupRepository.validateBackupJson(json)) {
+            is BackupValidationResult.Valid -> {
+                pendingBackupImport = result.backup
+                importBackupPreview.value = ImportBackupPreviewUiState(
+                    exportedAt = result.preview.exportedAt,
+                    schemaVersion = result.preview.schemaVersion,
+                    habitCount = result.preview.habitCount,
+                    markCount = result.preview.markCount,
+                    enabledReminderCount = result.preview.enabledReminderCount,
+                )
+            }
+            is BackupValidationResult.Invalid -> {
+                pendingBackupImport = null
+                importBackupPreview.value = null
+                backupResultMessage.value = when (result.error) {
+                    BackupValidationError.UnsupportedSchemaVersion -> BackupResultMessage.UnsupportedVersion
+                    else -> BackupResultMessage.InvalidBackup
+                }
+            }
         }
     }
 
@@ -440,6 +503,44 @@ class HomeViewModel(
         }
     }
 
+    private fun importPendingBackup() {
+        val backup = pendingBackupImport ?: return
+        viewModelScope.launch {
+            runCatching { backupRepository.importBackupReplace(backup) }
+                .onSuccess {
+                    pendingBackupImport = null
+                    importBackupPreview.value = null
+                    backupResultMessage.value = BackupResultMessage.Imported
+                    selectedMonth.value = YearMonth.now(clock)
+                    reminderPermissionRefresh.value += 1
+                }
+                .onFailure {
+                    backupResultMessage.value = BackupResultMessage.ImportFailed
+                }
+        }
+    }
+
+    private fun dismissImportBackupPreview() {
+        pendingBackupImport = null
+        importBackupPreview.value = null
+    }
+
+    private fun backupChromeState(): kotlinx.coroutines.flow.Flow<BackupChromeState> =
+        combine(
+            shouldCreateBackupDocument,
+            shouldOpenBackupDocument,
+            importBackupPreview,
+            backupResultMessage,
+        ) { createDocument, openDocument, preview, message ->
+            BackupChromeState(
+                shouldCreateBackupDocument = createDocument,
+                shouldOpenBackupDocument = openDocument,
+                suggestedBackupFileName = suggestedBackupFileName(),
+                importBackupPreview = preview,
+                backupResultMessage = message,
+            )
+        }
+
     private fun reminderStatusFor(habit: Habit?): ReminderStatus {
         if (habit == null) return ReminderStatus.Off
         return ReminderStateRules.status(
@@ -490,6 +591,19 @@ class HomeViewModel(
         val overviewYear: Int,
         val reminderDialog: ReminderDialogUiState?,
         val shouldRequestNotificationPermission: Boolean,
+        val shouldCreateBackupDocument: Boolean,
+        val shouldOpenBackupDocument: Boolean,
+        val suggestedBackupFileName: String,
+        val importBackupPreview: ImportBackupPreviewUiState?,
+        val backupResultMessage: BackupResultMessage?,
+    )
+
+    private data class BackupChromeState(
+        val shouldCreateBackupDocument: Boolean,
+        val shouldOpenBackupDocument: Boolean,
+        val suggestedBackupFileName: String,
+        val importBackupPreview: ImportBackupPreviewUiState?,
+        val backupResultMessage: BackupResultMessage?,
     )
 
     private data class ActiveSelectionResolution(
@@ -501,12 +615,13 @@ class HomeViewModel(
     class Factory(
         private val repository: HabitRepository,
         private val reminderPermissionChecker: ReminderPermissionChecker,
+        private val backupRepository: BackupRepository,
         private val clock: Clock = Clock.systemDefaultZone(),
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(HomeViewModel::class.java)) {
-                return HomeViewModel(repository, reminderPermissionChecker, clock) as T
+                return HomeViewModel(repository, reminderPermissionChecker, backupRepository, clock) as T
             }
             error("Unknown ViewModel class: ${modelClass.name}")
         }
@@ -526,4 +641,9 @@ class HomeViewModel(
         val minute: Int?,
         val message: String,
     )
+
+    private fun suggestedBackupFileName(): String {
+        val date = LocalDate.now(clock).format(DateTimeFormatter.ISO_LOCAL_DATE)
+        return "daily-backup-$date.json"
+    }
 }

@@ -61,6 +61,22 @@
     <string name="default_notification_body">Hora de registrar tu hábito.</string>
     <string name="reminder_channel_name">Recordatorios de hábitos</string>
     <string name="reminder_message_count">%1$d/120</string>
+    <string name="export_backup">Exportar backup</string>
+    <string name="import_backup">Importar backup</string>
+    <string name="backup_exported">Backup exportado</string>
+    <string name="backup_imported">Backup importado</string>
+    <string name="backup_preview">Vista previa del backup</string>
+    <string name="backup_habits">Hábitos</string>
+    <string name="backup_marks">Marcas</string>
+    <string name="backup_reminders">Recordatorios</string>
+    <string name="backup_schema_version">Versión del schema</string>
+    <string name="backup_exported_at">Exportado el</string>
+    <string name="backup_replace_warning">Esto reemplazará tus datos locales actuales.</string>
+    <string name="import_backup_action">Importar</string>
+    <string name="export_failed">No se pudo exportar</string>
+    <string name="import_failed">No se pudo importar</string>
+    <string name="invalid_backup_file">Archivo de backup inválido</string>
+    <string name="unsupported_backup_version">Versión de backup no soportada</string>
 
     <string-array name="weekday_labels">
         <item>D</item>

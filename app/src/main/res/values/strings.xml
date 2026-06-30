@@ -61,6 +61,22 @@
     <string name="default_notification_body">Time to check in.</string>
     <string name="reminder_channel_name">Habit reminders</string>
     <string name="reminder_message_count">%1$d/120</string>
+    <string name="export_backup">Export backup</string>
+    <string name="import_backup">Import backup</string>
+    <string name="backup_exported">Backup exported</string>
+    <string name="backup_imported">Backup imported</string>
+    <string name="backup_preview">Backup preview</string>
+    <string name="backup_habits">Habits</string>
+    <string name="backup_marks">Marks</string>
+    <string name="backup_reminders">Reminders</string>
+    <string name="backup_schema_version">Schema version</string>
+    <string name="backup_exported_at">Exported at</string>
+    <string name="backup_replace_warning">This will replace your current local data.</string>
+    <string name="import_backup_action">Import</string>
+    <string name="export_failed">Export failed</string>
+    <string name="import_failed">Import failed</string>
+    <string name="invalid_backup_file">Invalid backup file</string>
+    <string name="unsupported_backup_version">Unsupported backup version</string>
 
     <string-array name="weekday_labels">
         <item>S</item>
