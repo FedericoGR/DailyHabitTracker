@@ -18,7 +18,6 @@ object NotificationHelper {
     const val ChannelId = "habit_reminders"
 
     fun ensureChannel(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val channel = NotificationChannel(
             ChannelId,
             context.getString(R.string.reminder_channel_name),

@@ -27,6 +27,30 @@ class BackupImportValidatorTest {
     }
 
     @Test
+    fun `empty file is invalid json`() {
+        assertInvalid(
+            validator.validateJson(""),
+            BackupValidationError.InvalidJson,
+        )
+    }
+
+    @Test
+    fun `missing habits array is invalid`() {
+        assertInvalid(
+            validator.validateJson("""{"schemaVersion":1,"marks":[]}"""),
+            BackupValidationError.MissingHabits,
+        )
+    }
+
+    @Test
+    fun `missing marks array is invalid`() {
+        assertInvalid(
+            validator.validateJson("""{"schemaVersion":1,"habits":[]}"""),
+            BackupValidationError.MissingMarks,
+        )
+    }
+
+    @Test
     fun `unsupported schema version is invalid`() {
         assertInvalid(
             validator.validate(validBackup(schemaVersion = 99)),
@@ -83,6 +107,34 @@ class BackupImportValidatorTest {
     }
 
     @Test
+    fun `enabled reminder without complete time is invalid`() {
+        assertInvalid(
+            validator.validate(validBackup(habits = listOf(validHabit(reminderHour = 17, reminderMinute = null)))),
+            BackupValidationError.InvalidReminderTime,
+        )
+    }
+
+    @Test
+    fun `disabled reminder without time is valid`() {
+        val result = validator.validate(
+            validBackup(
+                habits = listOf(
+                    validHabit(
+                        reminderEnabled = false,
+                        reminderHour = null,
+                        reminderMinute = null,
+                        reminderMessage = null,
+                    ),
+                ),
+                marks = emptyList(),
+            ),
+        )
+
+        val valid = assertIs<BackupValidationResult.Valid>(result)
+        assertEquals(0, valid.preview.enabledReminderCount)
+    }
+
+    @Test
     fun `long reminder message is invalid`() {
         assertInvalid(
             validator.validate(validBackup(habits = listOf(validHabit(reminderMessage = "a".repeat(121))))),
@@ -130,6 +182,7 @@ class BackupImportValidatorTest {
     private fun validHabit(
         id: String = "habit-1",
         title: String = "Read 20 minutes",
+        reminderEnabled: Boolean = true,
         reminderHour: Int? = 17,
         reminderMinute: Int? = 15,
         reminderMessage: String? = "Read before dinner",
@@ -139,7 +192,7 @@ class BackupImportValidatorTest {
             title = title,
             createdAt = 1L,
             updatedAt = 2L,
-            reminderEnabled = true,
+            reminderEnabled = reminderEnabled,
             reminderHour = reminderHour,
             reminderMinute = reminderMinute,
             reminderMessage = reminderMessage,

@@ -37,7 +37,6 @@
     <string name="next_month">Mes siguiente</string>
     <string name="open_year_overview">Abrir vista anual</string>
     <string name="delete_current_habit">Eliminar hábito actual</string>
-    <string name="edit_habit_title">Editar título del hábito</string>
     <string name="add_habit">Agregar hábito</string>
     <string name="close">Cerrar</string>
     <string name="save">Guardar</string>
@@ -50,7 +49,6 @@
     <string name="daily_reminder">Recordatorio diario</string>
     <string name="notification_message">Mensaje de notificación</string>
     <string name="time">Hora</string>
-    <string name="permission_needed">Permiso requerido</string>
     <string name="notification_permission_needed">Permiso de notificaciones requerido</string>
     <string name="exact_alarm_permission_needed">Permiso de alarmas exactas requerido</string>
     <string name="open_settings">Abrir ajustes</string>

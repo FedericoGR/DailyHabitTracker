@@ -44,11 +44,15 @@ class AndroidHabitReminderScheduler(
             hour = hour,
             minute = minute,
         )
-        alarmManager.setExactAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP,
-            triggerAt.toInstant().toEpochMilli(),
-            pendingIntentFor(habit),
-        )
+        try {
+            alarmManager.setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                triggerAt.toInstant().toEpochMilli(),
+                pendingIntentFor(habit),
+            )
+        } catch (exception: SecurityException) {
+            return ReminderSchedulingResult.ExactAlarmPermissionNeeded
+        }
 
         return ReminderSchedulingResult.Scheduled
     }

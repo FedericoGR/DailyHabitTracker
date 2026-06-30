@@ -36,7 +36,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,9 +70,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Composable
 fun HomeScreen(
@@ -102,34 +98,11 @@ private fun HomeContent(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         onEvent(HomeEvent.NotificationPermissionResult(granted))
-    }
-    val createBackupDocumentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json"),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val success = runCatching {
-                val json = exportBackupJson()
-                writeTextToUri(context.contentResolver, uri, json)
-            }.isSuccess
-            onEvent(HomeEvent.ExportBackupFinished(success))
-        }
-    }
-    val openBackupDocumentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            runCatching { readTextFromUri(context.contentResolver, uri) }
-                .onSuccess(previewImportBackupJson)
-                .onFailure { onEvent(HomeEvent.ImportBackupFileReadFailed) }
-        }
     }
 
     LaunchedEffect(uiState.shouldRequestNotificationPermission) {
@@ -143,19 +116,12 @@ private fun HomeContent(
         }
     }
 
-    LaunchedEffect(uiState.shouldCreateBackupDocument, uiState.suggestedBackupFileName) {
-        if (uiState.shouldCreateBackupDocument) {
-            onEvent(HomeEvent.CreateBackupDocumentLaunched)
-            createBackupDocumentLauncher.launch(uiState.suggestedBackupFileName)
-        }
-    }
-
-    LaunchedEffect(uiState.shouldOpenBackupDocument) {
-        if (uiState.shouldOpenBackupDocument) {
-            onEvent(HomeEvent.OpenBackupDocumentLaunched)
-            openBackupDocumentLauncher.launch(arrayOf("application/json", "text/json", "*/*"))
-        }
-    }
+    BackupDocumentEffects(
+        uiState = uiState,
+        onEvent = onEvent,
+        exportBackupJson = exportBackupJson,
+        previewImportBackupJson = previewImportBackupJson,
+    )
 
     val backupResultText = backupResultText(uiState.backupResultMessage)
     LaunchedEffect(uiState.backupResultMessage, backupResultText) {
@@ -274,14 +240,14 @@ private fun HabitHome(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        item {
+        item(key = "header") {
             Header(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 420.dp),
             )
         }
-        item {
+        item(key = "habit_chips") {
             HabitChipRow(
                 habits = uiState.habits,
                 activeHabitId = uiState.activeHabitId,
@@ -292,7 +258,7 @@ private fun HabitHome(
                     .widthIn(max = 420.dp),
             )
         }
-        item {
+        item(key = "backup_actions") {
             BackupActionsRow(
                 onExport = { onEvent(HomeEvent.ExportBackupClicked) },
                 onImport = { onEvent(HomeEvent.ImportBackupClicked) },
@@ -301,7 +267,7 @@ private fun HabitHome(
                     .widthIn(max = 420.dp),
             )
         }
-        item {
+        item(key = "today_goal") {
             TodayGoalCard(
                 title = uiState.activeHabit?.title.orEmpty(),
                 isEditing = uiState.isEditingTitle,
@@ -318,7 +284,7 @@ private fun HabitHome(
                     .widthIn(max = 420.dp),
             )
         }
-        item {
+        item(key = "weekly_progress") {
             WeeklyProgressCard(
                 completedCount = uiState.weeklyCompletedCount,
                 streakCount = uiState.streakCount,
@@ -327,7 +293,7 @@ private fun HabitHome(
                     .widthIn(max = 420.dp),
             )
         }
-        item {
+        item(key = "month_calendar") {
             MonthCalendar(
                 month = uiState.month,
                 onPreviousMonth = { onEvent(HomeEvent.PreviousMonth) },
@@ -357,7 +323,7 @@ private fun EmptyState(
         verticalArrangement = Arrangement.spacedBy(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        item {
+        item(key = "empty_header") {
             Header(
                 headlineMode = HeaderMode.Empty,
                 modifier = Modifier
@@ -365,7 +331,7 @@ private fun EmptyState(
                     .widthIn(max = 420.dp),
             )
         }
-        item {
+        item(key = "empty_backup_actions") {
             BackupActionsRow(
                 onExport = onExportBackup,
                 onImport = onImportBackup,
@@ -374,7 +340,7 @@ private fun EmptyState(
                     .widthIn(max = 420.dp),
             )
         }
-        item {
+        item(key = "empty_goal") {
             EmptyGoalCard(
                 onCreateHabit = onCreateHabit,
                 modifier = Modifier
@@ -382,7 +348,7 @@ private fun EmptyState(
                     .widthIn(max = 420.dp),
             )
         }
-        item {
+        item(key = "empty_calendar") {
             PlaceholderCalendarCard(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -524,26 +490,4 @@ private fun backupResultText(message: BackupResultMessage?): String? =
         BackupResultMessage.InvalidBackup -> stringResource(id = R.string.invalid_backup_file)
         BackupResultMessage.UnsupportedVersion -> stringResource(id = R.string.unsupported_backup_version)
         null -> null
-    }
-
-private suspend fun writeTextToUri(
-    contentResolver: android.content.ContentResolver,
-    uri: Uri,
-    text: String,
-) {
-    withContext(Dispatchers.IO) {
-        contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
-            writer.write(text)
-        } ?: error("Unable to open output stream")
-    }
-}
-
-private suspend fun readTextFromUri(
-    contentResolver: android.content.ContentResolver,
-    uri: Uri,
-): String =
-    withContext(Dispatchers.IO) {
-        contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
-            reader.readText()
-        } ?: error("Unable to open input stream")
     }

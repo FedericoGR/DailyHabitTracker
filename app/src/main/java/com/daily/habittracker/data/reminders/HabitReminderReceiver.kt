@@ -5,9 +5,9 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.daily.habittracker.domain.logic.ReminderScheduleRules
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import com.daily.habittracker.domain.logic.ReminderScheduleRules
 
 class HabitReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -38,16 +38,20 @@ class HabitReminderReceiver : BroadcastReceiver() {
             minute = minute,
         )
         val alarmManager = context.getSystemService(AlarmManager::class.java)
-        alarmManager.setExactAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP,
-            nextTrigger.toInstant().toEpochMilli(),
-            PendingIntent.getBroadcast(
-                context,
-                0,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            ),
-        )
+        try {
+            alarmManager.setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                nextTrigger.toInstant().toEpochMilli(),
+                PendingIntent.getBroadcast(
+                    context,
+                    0,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
+        } catch (exception: SecurityException) {
+            return
+        }
     }
 
     companion object {
